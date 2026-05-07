@@ -68,18 +68,17 @@ User message
      │
      ▼
 ┌─────────────────────────────┐
-│  FAST-PATH REGEX MATCH      │  ← _HEURISTIC_PATTERNS (ordered, most-specific first)
-│                             │     re.IGNORECASE, first match wins
+│  FAST-PATH REGEX MATCH      │  
 └─────────-───────────────────┘
     MATCH              NO MATCH
       ▼                   ▼
 ┌─────────-─┐      ┌──────────────────────────┐
 │ Builder   │      │  RETRIVAL PIPELINE       │
 │ function  │      │                          │
-│ returns   │      │  ┌────────────────────┐  │
-│ {tool,    │      │  │ Embed user message │  │
-│  params}  │      │  └───────┬───-────────┘  │
-└─────┬─────┘      │          │               │
+│  {tool,   │      │  ┌────────────────────┐  │
+│   params} │      │  │ Embed user message │  │
+└─────┬─────┘      │  └───────┬───-────────┘  │
+      │            │          │               │
       │            │  ┌───────▼───────────┐   │
       │            │  │ Cosine query vs   │   │
       │            │  │ in-memory index   │   │
@@ -88,34 +87,40 @@ User message
       │            │  └───────┬───────────┘   │
       │            │          │               │
       │            │  ┌───────▼───────────┐   │
-      │            │  │ Split + threshold │   │
-      │            │  │ tools ≥ 0.75      │   │
-      │            │  │ rag   ≥ 0.6       │   │
+      │            │  │ *Set a threshold* │   │
+      │            │  │ tool_score ≥ 0.75?│   │
+      │            │  │ rag_score  ≥ 0.6? │   │
       │            │  └───────┬───────────┘   │
       │            │          │               │
       │            │  ┌───────▼───────────┐   │
-      │            │  │ Margin check:     │   │
-      │            │  │ top_tool >        │   │
-      │            │  │ top_rag + margin? │   │
+      │            │  │  *Winner select*  │   │
+      │            │  │ top_tool_score >  │   │
+      │            │  │ (top_rag_score +  │   │
+      │            │  │   margin)         │   │
       │            │  └──┬──────────┬─────┘   │
       │            │  YES│          │NO       │
       │            │     ▼          ▼         │
-      │            │  llm_tools  llm_chat     │
-      │            │  (narrow    (RAG blocks  │
-      │            │   tools)     in prompt)  │
+      │            │  add only   add both     │
+      │            │  llm_tools  (llm_tools + │
+      │            │  to prompt   RAG blocks) │
       │            └──────────────────────────┘
-      ▼
-┌─────────────────────────────┐
-│  RUN TOOL DIRECTLY          │
-│  run_tool(name, params)     │
-└────────┬────────────────────┘
-         │
-         ▼
-┌─────────────────────────────┐
-│  LLM SUMMARIZES RESULT      │  ← single streaming call,
-│  (always happens)           │    tool result injected as
-│                             │    role:tool or user message
-└─────────────────────────────┘
+      ▼                           ▼
+┌────────────────────┐   ┌────────────────────┐
+│  RUN TOOL DIRECTLY │   │ Send prompt to LLM │--------------┐
+└────────┬───────────┘   └────────┬───────────┘              │
+         │                        ▼                          │
+         │               ┌────────────────────┐          RAG Output or
+         │               │      RUN TOOL      │          Chat reponse
+         │               └────────┬───────────┘              │
+         ▼                        ▼                          │
+┌───────────────────────────────────────┐                    │
+│        LLM SUMMARIZES RESULT          │                    │
+└───────────────────────────────────────┘                    │
+                     │                                       │
+                     ▼                                       ▼
+          ┌───────────────────────────────────────────────────────────┐
+          │                   Display Result                          │ 
+          └───────────────────────────────────────────────────────────┘
 ```
 
 ---
